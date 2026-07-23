@@ -107,7 +107,7 @@
   }
 
   function iconUrl(icon: string): string {
-    return `https://www.iqair.com/assets/svg/weather/ic-weather-${icon}.svg`;
+    return `https://www.iqair.com/dl/assets/svg/weather/ic-weather-${icon}.svg`;
   }
 
   const daysWithData = $derived(daily.filter((d: WeatherDailyRow) => d.samples > 0));

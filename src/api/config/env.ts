@@ -47,8 +47,10 @@ const raw = createEnv({
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
-    WEATHER_REFRESH_INTERVAL: z.coerce.number().int().positive().default(60000),
-    IQAIR_CITY_ID: z.string().optional(),
+    WEATHER_REFRESH_INTERVAL: z.coerce.number().int().positive().default(300000),
+    IQAIR_API_KEY: z.string().optional(),
+    IQAIR_LAT: z.coerce.number().min(-90).max(90).optional(),
+    IQAIR_LON: z.coerce.number().min(-180).max(180).optional(),
     NODE_ENV: z.enum(['development', 'production', 'test']).default('production'),
   },
   runtimeEnv: process.env,
@@ -73,7 +75,9 @@ export const env = {
     endHour: raw.END_HOUR,
   },
   weather: {
-    cityId: raw.IQAIR_CITY_ID,
+    apiKey: raw.IQAIR_API_KEY,
+    lat: raw.IQAIR_LAT,
+    lon: raw.IQAIR_LON,
   },
   server: {
     port: raw.PORT,

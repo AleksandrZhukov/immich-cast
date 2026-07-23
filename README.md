@@ -59,10 +59,12 @@ SLIDE_INTERVAL=30000                     # Slide duration in ms (default: 30s)
 MEMORY_PERCENTAGE=20                      # Share of "N years ago" memory slides (default: 20% = every 5th); 0 disables
 IMMICH_OWNERS_API_KEYS=uuid1=key1,uuid2=key2  # Per-user keys for archiving
 
-# Weather (disabled by default)
+# Weather (disabled by default) — uses the IQAir AirVisual API v2
 WEATHER_ENABLED=true
-IQAIR_CITY_ID=your_city_id              # Find yours on airvisual.com
-WEATHER_REFRESH_INTERVAL=60000           # Refresh interval in ms
+IQAIR_API_KEY=your_iqair_api_key        # Get one at https://www.iqair.com/dashboard/api
+IQAIR_LAT=49.2827                       # Latitude of the location to track
+IQAIR_LON=-123.1207                     # Longitude of the location to track
+WEATHER_REFRESH_INTERVAL=300000          # ms; 5 min stays under the free tier's 10k calls/month
 ```
 
 ### Docker

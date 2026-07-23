@@ -3,55 +3,58 @@ import { env } from '../config/env';
 import { recordWeatherSample } from '../stats/recorder';
 import type { CurrentWeather } from '../../types';
 
-const CITY_ID = env.weather.cityId;
+const API_KEY = env.weather.apiKey;
+const LAT = env.weather.lat;
+const LON = env.weather.lon;
+// Weather is only usable once we have an API key and coordinates to look up.
+const hasConfig = Boolean(API_KEY) && LAT !== undefined && LON !== undefined;
 // Keep the de-dup cache aligned with how often we refresh so a background poll
 // always finds the cache just expired and triggers a fresh fetch + sample.
 const WEATHER_TTL_MS = env.client.weatherRefreshInterval;
 
-type WeatherResponse = {
-  current: {
-    aqi: number;
-    humidity: number;
-    icon: string;
-    pressure: number;
-    temperature: number;
-    wind: {
-      speed: number;
-      direction: number;
+// IQAir AirVisual API v2 response (https://api-docs.iqair.com). We only pull the
+// current conditions from the nearest monitoring city to the configured coords.
+type IqAirResponse = {
+  status: string;
+  data: {
+    current: {
+      pollution: {
+        aqius: number; // US AQI
+      };
+      weather: {
+        tp: number; // temperature, °C
+        pr: number; // pressure, hPa/mb
+        hu: number; // humidity, %
+        ws: number; // wind speed, m/s
+        wd: number; // wind direction, degrees
+        ic: string; // icon code, e.g. "04d"
+      };
     };
   };
 };
 
 function getWeatherIconUrl(icon: string) {
-  return `https://www.iqair.com/assets/svg/weather/ic-weather-${icon}.svg`;
+  return `https://www.iqair.com/dl/assets/svg/weather/ic-weather-${icon}.svg`;
 }
 
 async function fetchWeather(): Promise<CurrentWeather> {
-  const res = await axios.get<WeatherResponse>(`https://website-api.airvisual.com/v1/cities/${CITY_ID}`, {
-    params: {
-      units: {
-        temperature: 'celsius',
-        distance: 'kilometer',
-        pressure: 'millibar',
-        system: 'metric',
-      },
-      AQI: 'US',
-      language: 'en-CA',
-    },
+  const res = await axios.get<IqAirResponse>('https://api.airvisual.com/v2/nearest_city', {
+    params: { lat: LAT, lon: LON, key: API_KEY },
   });
 
-  const weather = res.data.current;
+  const { pollution, weather } = res.data.data.current;
 
   return {
-    aqi: weather.aqi,
-    humidity: weather.humidity,
-    icon: weather.icon,
-    iconUrl: getWeatherIconUrl(weather.icon),
-    pressure: weather.pressure,
-    temperature: weather.temperature,
+    aqi: pollution.aqius,
+    humidity: weather.hu,
+    icon: weather.ic,
+    iconUrl: getWeatherIconUrl(weather.ic),
+    pressure: weather.pr,
+    temperature: weather.tp,
     wind: {
-      speed: weather.wind.speed,
-      direction: weather.wind.direction,
+      // IQAir reports wind in m/s; the UI displays km/h.
+      speed: Math.round(weather.ws * 3.6),
+      direction: weather.wd,
     },
   };
 }
@@ -63,7 +66,7 @@ let inFlight: Promise<CurrentWeather> | null = null;
 // AND record a stats sample. Cache the upstream response for ~60s (de-duping
 // concurrent and rapid polls) and record exactly one sample per real fetch.
 export const getCurrentWeather = async (): Promise<CurrentWeather | null> => {
-  if (!CITY_ID) return null;
+  if (!hasConfig) return null;
 
   const now = Date.now();
   if (cached && cached.expires > now) return cached.value;
@@ -94,7 +97,7 @@ export const getCurrentWeather = async (): Promise<CurrentWeather | null> => {
 // window. Poll from the server on a timer instead, so weather and air quality
 // are sampled around the clock regardless of cast hours.
 export const startWeatherPolling = (): void => {
-  if (!CITY_ID || !env.client.weatherEnabled) return;
+  if (!hasConfig || !env.client.weatherEnabled) return;
 
   const tick = () => {
     void getCurrentWeather().catch((err) => {
