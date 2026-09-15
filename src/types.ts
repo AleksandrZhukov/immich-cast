@@ -56,6 +56,13 @@ export type UserResponseDto = {
   profileImagePath: string;
 };
 
+export enum AssetVisibility {
+  Archive = 'archive',
+  Timeline = 'timeline',
+  Hidden = 'hidden',
+  Locked = 'locked',
+}
+
 export enum AssetTypeEnum {
   Image = 'IMAGE',
   Video = 'VIDEO',
@@ -163,10 +170,8 @@ export type MemoryDeckStats = {
 
 export type AssetResponseDto = {
   checksum: string;
-  deviceAssetId: string;
-  deviceId: string;
   duplicateId?: string | null;
-  duration: string;
+  duration: number | null;
   exifInfo?: ExifResponseDto;
   fileCreatedAt: string;
   fileModifiedAt: string;
@@ -188,6 +193,6 @@ export type AssetResponseDto = {
   tags?: unknown;
   thumbhash: string | null;
   type: AssetTypeEnum;
-  unassignedFaces?: unknown;
   updatedAt: string;
+  visibility: AssetVisibility;
 };
