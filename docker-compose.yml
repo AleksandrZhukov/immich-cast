@@ -22,7 +22,7 @@ services:
       - dist:/app/dist
       - ./data:/app/data
     entrypoint: ['sh', '-c']
-    command: ['apk add --no-cache tzdata >/dev/null && bun install && bun run build && bun run api']
+    command: ['apk add --no-cache tzdata ffmpeg >/dev/null && bun install && bun run build && bun run api']
     restart: unless-stopped
     healthcheck:
       test:

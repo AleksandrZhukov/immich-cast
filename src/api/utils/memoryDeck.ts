@@ -133,6 +133,7 @@ export class MemoryDeck {
       latitude: exif.latitude || null,
       longitude: exif.longitude || null,
       orientation: exif.orientation,
+      livePhotoVideoId: info.livePhotoVideoId,
       yearsAgo: card.yearsAgo,
     };
   }

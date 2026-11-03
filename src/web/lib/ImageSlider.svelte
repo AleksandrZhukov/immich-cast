@@ -8,6 +8,8 @@
   const { slideInterval = 10000 } = $props();
   const LOAD_THRESHOLD = 2;
   const MAX_IMAGES = 15;
+  // Live slides advance when their clips finish; this only guards a stalled clip.
+  const LIVE_MAX_MS = 60000;
 
   let images = $state<Array<Slide>>([]);
   let currentIndex = $state(0);
@@ -22,7 +24,9 @@
   let actionCandidate = $state<ImageInfo | null>(null);
   let hiddenIds = $state(new Set<string>());
 
-  let intervalId: number;
+  let advanceTimer: ReturnType<typeof setTimeout> | undefined;
+  // Live items on the current slide whose clip has finished; reset per slide.
+  let liveDoneIds = new Set<string>();
   let mounted = $state(false);
 
   async function fetchImages(append = false) {
@@ -60,18 +64,20 @@
     }
   }
 
-  function nextSlide(isAuto = false) {
+  function nextSlide() {
     if (images.length === 0 || isTransitioning) return;
 
     // An out-of-range currentIndex renders every slide opacity:0 (a black screen); stay put and keep extending the deck.
     if (currentIndex >= images.length - 1) {
       fetchImages(true);
+      scheduleAdvance();
       return;
     }
 
     isTransitioning = true;
 
     currentIndex = currentIndex + 1;
+    liveDoneIds = new Set();
 
     if (images.length - currentIndex <= LOAD_THRESHOLD) {
       fetchImages(true);
@@ -81,9 +87,7 @@
       isTransitioning = false;
     }, 300);
 
-    if (!isAuto) {
-      startSlideInterval();
-    }
+    scheduleAdvance();
   }
 
   function prevSlide() {
@@ -92,31 +96,41 @@
     isTransitioning = true;
 
     currentIndex = currentIndex - 1;
+    liveDoneIds = new Set();
 
     setTimeout(() => {
       isTransitioning = false;
     }, 300);
 
-    startSlideInterval();
+    scheduleAdvance();
   }
 
-  function startSlideInterval() {
-    if (intervalId) clearInterval(intervalId);
+  function pendingLiveCount() {
+    const items: ImageInfo[] = images[currentIndex]?.items ?? [];
+    return items.filter((i) => i.livePhotoVideoId && !hiddenIds.has(i.id) && !liveDoneIds.has(i.id)).length;
+  }
+
+  function scheduleAdvance() {
+    clearTimeout(advanceTimer);
     if (actionCandidate) return;
-    intervalId = setInterval(() => nextSlide(true), slideInterval) as unknown as number;
+    advanceTimer = setTimeout(nextSlide, pendingLiveCount() ? LIVE_MAX_MS : slideInterval);
+  }
+
+  function onLiveDone(image: ImageInfo) {
+    // A clip aborting as its slide leaves can report late; ignore other slides.
+    if (!images[currentIndex]?.items.some((i) => i.id === image.id)) return;
+    liveDoneIds.add(image.id);
+    if (!actionCandidate && pendingLiveCount() === 0) nextSlide();
   }
 
   function onActionRequest(image: ImageInfo) {
     actionCandidate = image;
-    if (intervalId) {
-      clearInterval(intervalId);
-      intervalId = 0;
-    }
+    clearTimeout(advanceTimer);
   }
 
   function dismissAction() {
     actionCandidate = null;
-    startSlideInterval();
+    scheduleAdvance();
   }
 
   // Both archive and exclude hide the photo from the slideshow; locally we just
@@ -125,7 +139,7 @@
   async function runAction(endpoint: 'archive' | 'exclude') {
     const target = actionCandidate;
     actionCandidate = null;
-    startSlideInterval();
+    scheduleAdvance();
     if (!target) return;
     try {
       await axios.post(`/api/images/${target.id}/${endpoint}`);
@@ -151,10 +165,7 @@
     isDragging = true;
     dragOffset = 0;
 
-    if (intervalId) {
-      clearInterval(intervalId);
-      intervalId = 0;
-    }
+    clearTimeout(advanceTimer);
   }
 
   function handleTouchMove(e: TouchEvent) {
@@ -183,32 +194,32 @@
         isTransitioning = false;
       }, 250);
     }
-    startSlideInterval();
+    scheduleAdvance();
   }
 
   onMount(async () => {
     mounted = true;
     await fetchImages();
-    startSlideInterval();
+    scheduleAdvance();
 
     window.addEventListener('keydown', handleKeydown);
   });
 
   onDestroy(() => {
     window.removeEventListener('keydown', handleKeydown);
-    if (intervalId) clearInterval(intervalId);
+    clearTimeout(advanceTimer);
     mounted = false;
   });
 
   $effect(() => {
     // Re-arm the auto-advance whenever the slide interval or action-dialog state
-    // changes — both are read inside startSlideInterval, so list them
+    // changes — both are read inside scheduleAdvance, so list them
     // explicitly here instead of relying on transitive dependency tracking.
     // Guarded on `mounted` (now $state) so it doesn't race the initial fetch.
     void slideInterval;
     void actionCandidate;
     if (mounted) {
-      startSlideInterval();
+      scheduleAdvance();
     }
   });
 
@@ -284,6 +295,7 @@
                 isHidden={hiddenIds.has(image.items[0].id)}
                 duration={slideInterval}
                 {onActionRequest}
+                {onLiveDone}
               />
               <SlideItem
                 image={image.items[1]}
@@ -292,6 +304,7 @@
                 isHidden={hiddenIds.has(image.items[1].id)}
                 duration={slideInterval}
                 {onActionRequest}
+                {onLiveDone}
               />
             </div>
           {:else}
@@ -303,6 +316,7 @@
               isHidden={hiddenIds.has(image.items[0].id)}
               duration={slideInterval}
               {onActionRequest}
+              {onLiveDone}
             />
           {/if}
         </div>

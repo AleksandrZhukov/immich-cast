@@ -2,10 +2,12 @@ import { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { getAssetBuffer, archiveAsset } from '../services/immich';
 import { exclude } from '../utils/excludedImages';
 import { reverseGeocode } from '../services/geocoding';
+import { getLiveBoomerang } from '../services/livePhoto';
 import { fetchSlides, getMemoryDeckStats } from '../services/slides';
 import { getCurrentWeather } from '../services/weather';
 import { env } from '../config/env';
 import { AxiosError } from 'axios';
+import { readFile } from 'node:fs/promises';
 import {
   getSummary,
   getDaily,
@@ -53,6 +55,19 @@ export const registerRoutes = (server: FastifyInstance) => {
         } catch (error) {
           console.error(`Error fetching image ${request.params.id}:`, error);
           res.status(500).send({ error: 'Failed to fetch image' });
+        }
+      });
+
+      instance.get('/live/:videoId', async (request: FastifyRequest<{ Params: { videoId: string } }>, res) => {
+        try {
+          const buffer = await readFile(await getLiveBoomerang(request.params.videoId));
+          res
+            .header('Content-Type', 'video/mp4')
+            .header('Cache-Control', 'public, max-age=86400, immutable')
+            .send(buffer);
+        } catch (error) {
+          console.error(`Error building live video ${request.params.videoId}:`, error);
+          res.status(500).send({ error: 'Failed to fetch live video' });
         }
       });
 

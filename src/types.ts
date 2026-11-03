@@ -81,6 +81,7 @@ export type ImageInfo = {
   latitude: number | null;
   longitude: number | null;
   orientation?: string | null;
+  livePhotoVideoId?: string | null;
   yearsAgo?: number;
 };
 

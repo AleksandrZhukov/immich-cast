@@ -1,4 +1,5 @@
 import { fetchAssetInfo, fetchRandomImages } from './immich';
+import { getLiveBoomerang } from './livePhoto';
 import { type AssetResponseDto, ExifOrientation, SlideType } from '../../types';
 import type { ImageInfo, Slide } from '../../types';
 import { ImageHistoryTracker } from '../utils/imageHistory';
@@ -120,6 +121,7 @@ export async function fetchGeneralImages(count: number): Promise<ImageInfo[]> {
         latitude: exif.latitude || null,
         longitude: exif.longitude || null,
         orientation: exif.orientation,
+        livePhotoVideoId: info.livePhotoVideoId,
       };
     }),
   );
@@ -191,6 +193,14 @@ export async function fetchSlides(): Promise<Slide[]> {
 
   // A portrait left unpaired at the end is kept in pendingPortrait and paired
   // with the first portrait of a later request, so it's never shown alone.
+
+  // Warm the boomerang cache now so the clip is ready by the time the receiver
+  // reaches the slide; the client fetch then joins this job or hits the file.
+  for (const info of emitted) {
+    if (info.livePhotoVideoId) {
+      getLiveBoomerang(info.livePhotoVideoId).catch((error) => console.error('[live] ❌', error));
+    }
+  }
 
   for (const info of emitted) {
     recordSlideServed({
