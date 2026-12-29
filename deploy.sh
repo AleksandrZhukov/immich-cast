@@ -30,7 +30,7 @@ rsync -az --delete \
   --exclude='.vscode' \
   ./src ./package.json ./bun.lock \
   ./tsconfig.json ./tsconfig.app.json ./tsconfig.node.json \
-  ./docker-compose.yml \
+  ./docker-compose.yml ./Dockerfile ./.dockerignore \
   "${HOMELAB_HOST}:${HOMELAB_PATH}/"
 
 if ! ssh "${HOMELAB_HOST}" "test -f ${HOMELAB_PATH}/.env"; then
@@ -40,7 +40,7 @@ if ! ssh "${HOMELAB_HOST}" "test -f ${HOMELAB_PATH}/.env"; then
   exit 1
 fi
 
-echo ">> Recreating container"
-ssh "${HOMELAB_HOST}" "cd ${HOMELAB_PATH} && docker compose up -d --force-recreate"
+echo ">> Building image and recreating container"
+ssh "${HOMELAB_HOST}" "cd ${HOMELAB_PATH} && docker compose up -d --build --force-recreate"
 
 echo ">> Done."

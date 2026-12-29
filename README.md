@@ -73,11 +73,11 @@ WEATHER_REFRESH_INTERVAL=300000          # ms; 5 min stays under the free tier's
 docker compose up -d
 ```
 
-Edit `TZ` in `docker-compose.yml` to your timezone (defaults to `America/Edmonton`). The container reads `.env` for the rest of the config.
+Edit `TZ` in `docker-compose.yml` to your timezone (defaults to `America/Edmonton`). The container reads `.env` for the rest of the config. The image contains the server as a native executable built with `bun compile`, with the frontend embedded, so code changes need a rebuild: `docker compose up -d --build`.
 
 ### Deploying to a homelab
 
-`deploy.sh` rsyncs the source to a remote host over SSH and recreates the Docker container there. Configure it once by copying `.env.deploy.example` to `.env.deploy`:
+`deploy.sh` rsyncs the source to a remote host over SSH, builds the image and recreates the Docker container there. Configure it once by copying `.env.deploy.example` to `.env.deploy`:
 
 ```bash
 cp .env.deploy.example .env.deploy

@@ -33,7 +33,7 @@
     "@t3-oss/env-core": "^0.13.11",
     "@tailwindcss/postcss": "^4.2.1",
     "axios": "^1.13.6",
-    "castv2": "^0.1.10",
+    "castv2": "github:AleksandrZhukov/node-castv2#f852b75f717c38841b7ce88619732df5fde6d5e6",
     "dayjs": "^1.11.19",
     "dotenv": "^17.3.1",
     "fastify": "^5.7.4",
